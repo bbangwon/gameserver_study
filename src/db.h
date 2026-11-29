@@ -3,6 +3,14 @@
 
 typedef struct sockaddr_in	type_sockadr;
 
+typedef struct cqueues{
+    struct cqueues* next;
+    unsigned int index;
+    char query[1024];
+} t_cir_queue;
+
+#define CIRQUE_SIZE 1024
+
 void db_load_itemList(void *con);
 void db_load_npcList(void *con);
 void db_load_expList(void *con);

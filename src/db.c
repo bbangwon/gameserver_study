@@ -12,6 +12,9 @@ static int exp_list[MAXUSERLEVEL+1];
 
 static PGconn *connCHR;
 
+static int cirQueLen=0, getPos=0, putPos=0, overPos=-1;
+static t_cir_queue DBcirQue[CIRQUE_SIZE];
+
 // 아이템 리스트를 데이터베이스에서 로드하는 함수
 extern void db_load_itemList(void *con)
 {
@@ -98,9 +101,9 @@ extern void db_load_npcList(void *con)
         speed = (char)atoi(PQgetvalue(result, i, 4));
         npc_set_def(div, no, gtype, level, speed);
         if(div == 0)
-            printf("NPC load no:%d gtpye:%d ;eve;:%d speed:%d\n", no, gtype, level, speed);
+            printf("NPC load no:%d gtpye:%d level:%d speed:%d\n", no, gtype, level, speed);
         else
-            printf("MONSTER load no:%d gtpye:%d ;eve;:%d speed:%d\n", no, gtype, level, speed);
+            printf("MONSTER load no:%d gtpye:%d level:%d speed:%d\n", no, gtype, level, speed);
     }
     printf("NPC 총 %d 개 로드됨\n", rows);
     PQclear(result);
@@ -410,9 +413,7 @@ extern char * db_ret_tcpip(int idx){
 extern short db_ret_tcpport(int idx){
     return -1;
 }
-extern short db_save_all(void * chrr,void * conns){
-    return 0;
-}
+
 
 extern int db_enque_qry(char * qry){
     return PGRES_TUPLES_OK;
@@ -841,6 +842,93 @@ extern short db_set_skill(void *chr, unsigned char skidx){
         PQclear(result);
         return 0;
     }
+
+    return 1;
+}
+
+extern short db_save_all(void * chrr,void * conns){
+    int state;
+
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+    PGconn* conn = (PGconn*)conns;
+
+
+    c = (type_session *)chrr;
+    if(!c) return 0;
+    if(c->dbLoaded==0) return 0;
+    memset(query, 0, 1024);
+
+    sprintf(query, "UPDATE characters SET MANA='%d', HP='%d', EXP='%d', SKEXP='%d' CLASSLV='%d', LOC_SVR='%d', LOCX='%d', LOCZ='%d' \
+            I_HEAD='%d', I_L_HAND='%d', I_R_HAND='%d', I_BODY='%d', I_LEG='%d' I_NECKLACE='%d', I_RING='%d', COIN='%d' \
+            WHERE userid='%s'", 
+        c->mana_c, c->hp_c, c->exp, c->skexp, c->classlevel, c->worldmap, c->Cx, c->Cy,
+        c->eq[0], c->eq[1], c->eq[2], c->eq[3], c->eq[4], c->eq[5], c->eq[6], c->coin,
+        c->userid);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(conn, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_save_all ERROR : %s\n", PQerrorMessage(conn));
+        PQclear(result);
+        return 0;
+    }
+
+    memset(query, 0, 1024);
+    sprintf(query, "UPDATE skill SET IDX0=%d, LV0=%d, IDX1=%d, LV1=%d, IDX2=%d, LV2=%d, IDX3=%d, LV3=%d WHERE userid='%s'",
+        c->skill[0], c->skill_lv[0], c->skill[1], c->skill_lv[1], c->skill[2], c->skill_lv[2], c->skill[3], c->skill_lv[3], c->userid);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(conn, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_save_all ERROR : %s\n", PQerrorMessage(conn));
+        PQclear(result);
+        return 0;
+    }
+
+    memset(query, 0, 1024);
+    sprintf(query, "UPDATE useritem SET IDX_0='%d', Q_0='%d', IDX_1='%d', Q_1='%d', IDX_2='%d', Q_2='%d', IDX_3='%d', Q_3='%d' WHERE userid='%s'",
+        c->inven[0], c->inven_cnt[0], c->inven[1], c->inven_cnt[1], c->inven[2], c->inven_cnt[2], c->inven[3], c->inven_cnt[3], c->userid);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(conn, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_save_all ERROR : %s\n", PQerrorMessage(conn));
+        PQclear(result);
+        return 0;
+    }
+
+    memset(query, 0, 1024);
+    sprintf(query, "UPDATE TB_HOUSE SET IDX_0=%d, Q_0=%d, IDX_1=%d, Q_1=%d, IDX_2=%d, Q_2=%d, IDX_3=%d, Q_3=%d \
+         IDX_4=%d, Q_4=%d, IDX_5=%d, Q_5=%d, IDX_6=%d, Q_6=%d, IDX_7=%d, Q_7=%d WHERE USERID='%s'",
+        c->ware[0], c->ware_cnt[0], c->ware[1], c->ware_cnt[1], c->ware[2], c->ware_cnt[2], c->ware[3], c->ware_cnt[3],
+        c->ware[4], c->ware_cnt[4], c->ware[5], c->ware_cnt[5], c->ware[6], c->ware_cnt[6], c->ware[7], c->ware_cnt[7], c->userid);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(conn, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_save_all ERROR : %s\n", PQerrorMessage(conn));
+        PQclear(result);
+        return 0;
+    }
+    printf("db_save_all SUCCESS\n");
 
     return 1;
 }

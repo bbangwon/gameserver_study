@@ -5,6 +5,7 @@
 #include "map.h"
 #include "publicInc.h"
 
+static type_key key_array[2048];
 static t_sessionArray sess_array[MAXUSERNUM];
 static volatile int sockTosess[MAXUSERNUM];
 
@@ -114,4 +115,22 @@ extern short session_attack_chr(type_session * c,unsigned short Index,void * con
 
 extern type_session * session_ret_session(unsigned short idx){
     return NULL;
+}
+
+extern int session_key_cmp(char *userid, int uLen, unsigned int key){
+    int i;
+    for(i=0;i<2048;i++) {
+        if(key_array[i].flag == 1){
+            if(key_array[i].Len == uLen) {
+                if(!strncmp(userid, key_array[i].userid, uLen)) {
+                    if(key_array[i].key == key) {
+                        key_array[i].flag = 0;
+                        return key_array[i].svridx;
+                    }
+                }
+            }
+
+        }
+    }
+    return -1;
 }

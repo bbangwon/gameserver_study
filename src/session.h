@@ -135,6 +135,17 @@ typedef struct connArray {
     char flag;
 }t_sessionArray;
 
+typedef struct key
+{
+	char 				userid[21];
+	int				Len;
+	short				flag;
+	int				key;
+	int				rmCnt;
+	unsigned short	svridx;
+}
+type_key;
+
 type_session* ret_session_first(unsigned int max);
 type_session* ret_session_next(unsigned int max);
 type_session* session_create(int sock, unsigned int addr, unsigned short port);
@@ -144,3 +155,4 @@ int session_set_userid(type_session *c, char *msg, int len);
 short session_attack_chr(type_session * c,unsigned short Index,void * conn);
 
 type_session * session_ret_session(unsigned short idx);
+int session_key_cmp(char *userid, int uLen, unsigned int key);

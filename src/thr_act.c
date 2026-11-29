@@ -193,6 +193,7 @@ extern int thr_beforeAuth(char *dat, type_session *c, void *conn, int udpsock) {
     unsigned short nEnd = PEND;
     type_session * usr;
 	type_npc * npc;
+    unsigned int keycode;
 
     memcpy(&res, &dat[0], 2); //받은 패킷의 총 길이
     res -= 2;
@@ -381,6 +382,154 @@ extern int thr_beforeAuth(char *dat, type_session *c, void *conn, int udpsock) {
                     return 0;
                 }
                     
+                break;
+            case PK_MAP_MOVE_AUTH:
+                idx=3;
+                ulen=dat[idx];
+                idx+=1;
+                if(res<ulen+idx||ulen>32) return 0;
+                memcpy(&name[0], &dat[idx], ulen);
+                name[ulen] = '\0';
+                idx+=ulen;
+                pthread_mutex_lock(&keyLock);
+                session_key_cmp(name, ulen, keycode);
+                pthread_mutex_unlock(&keyLock);
+                if(res>=0) {
+                    pthread_mutex_lock(&synclock);
+                    session_set_userid(c,name,ulen);
+                    mapinit(c);
+                    c->state=conn_state_authed;
+                    pthread_mutex_unlock(&synclock);
+                    mesg[pLen]=PK_MAP_MOVE_AUTH;
+                    pLen += 1;
+                    mesg[pLen]=0;
+                    pLen += 1;
+                    memcpy(&mesg[pLen], &nEnd, 2);
+                    pLen += 2;
+                    memcpy(&mesg[0], &pLen, 2);
+                    map_pData_snd(c, mesg, pLen);
+
+                    //내 정보 전달
+                    pLen = 2;
+                    mesg[pLen] = PK_OBJ_ADD;
+                    pLen += 1;
+                    mesg[pLen] = 0;
+                    pLen += 1;
+
+                    mesg[pLen]=1;
+                    pLen += 1;
+                    memcpy(&mesg[pLen], &c->userNo, 2);
+                    pLen += 2;
+                    mesg[pLen] = c->nLen;
+                    pLen += 1;
+                    memcpy(&mesg[pLen], &c->char_name[0], c->nLen);
+                    pLen += c->nLen;
+                    mesg[pLen] = c->race;
+                    pLen += 1;
+                    mesg[pLen] = c->sex;
+                    pLen += 1;
+                    mesg[pLen] = c->nation;
+                    pLen += 1;
+
+                    memcpy(&mesg[pLen], &c->str, 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->dex, 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->intel, 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->hp_c, 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->mana_c, 2);
+                    pLen += 2;
+
+                    memcpy(&mesg[pLen], &c->exp, 4);
+                    pLen += 4;
+                    memcpy(&mesg[pLen], &c->level, 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->lvpoint, 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->skexp, 4);
+                    pLen += 4;
+                    mesg[pLen] = c->jobno;
+                    pLen += 1;
+                    mesg[pLen] = c->classno;
+                    pLen += 1;
+                    mesg[pLen] = c->classlevel;
+                    pLen += 1;
+
+                    memcpy(&mesg[pLen], &c->eq[0], 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->eq[1], 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->eq[2], 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->eq[3], 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->eq[4], 2);
+                    pLen += 2;
+                    memcpy(&mesg[pLen], &c->coin, 4);
+                    pLen += 4;
+
+                    mesg[pLen] = c->userStat;
+                    pLen += 1;
+                    if(c->userStat == S_STAND) {
+                        mesg[pLen] = c->Dir;
+                        pLen += 1;
+                        memcpy(&mesg[pLen], &c->Ax, 2);
+                        pLen += 2;
+                        memcpy(&mesg[pLen], &c->Ay, 2);
+                        pLen += 2;
+                    } else if(c->userStat == S_MOVE) {
+                        mesg[pLen] = c->Dir;
+                        pLen += 1;
+                        memcpy(&mesg[pLen], &c->Cx, 2);
+                        pLen += 2;
+                        memcpy(&mesg[pLen], &c->Cy, 2);
+                        pLen += 2;
+                        memcpy(&mesg[pLen], &c->Dx, 2);
+                        pLen += 2;
+                        memcpy(&mesg[pLen], &c->Dy, 2);
+                        pLen += 2;
+                    } else if(c->userStat == S_FIGHT) {
+                        mesg[pLen] = c->Dir;
+                        pLen += 1;
+                        mesg[pLen] = c->tgtype;
+                        pLen += 1;
+                        if(c->tgtype == 0) {
+                            usr=(type_session *)c->target;
+                            memcpy(&mesg[pLen], &usr->userNo, 2);
+                            pLen += 2;
+                        } else {
+                            npc=(type_npc *)c->target;
+                            memcpy(&mesg[pLen], &npc->npc_id, 2);
+                            pLen += 2;
+                        }
+                        memcpy(&mesg[pLen], &c->Ax, 2);
+                        pLen += 2;
+                        memcpy(&mesg[pLen], &c->Ay, 2);
+                        pLen += 2;
+                    } else {
+                        mesg[pLen] = c->Dir;
+                        pLen += 1;
+                        memcpy(&mesg[pLen], &c->Ax, 2);
+                        pLen += 2;
+                        memcpy(&mesg[pLen], &c->Ay, 2);
+                        pLen += 2;
+                    }
+                    memcpy(&mesg[pLen], &nEnd, 2);
+                    pLen += 2;
+                    memcpy(&mesg[0], &pLen, 2);
+                    map_usersend_All(c->Ax, c->Ay, mesg, pLen, NULL);
+
+                    thr_inveninfo(c);
+                    thr_skillinfo(c);
+
+                    map_get_sectorinfo_All(c);
+                    npc_3x3_sectorinfo(c);
+                    item_3x3_sectorinfo(c);
+                } else {
+                    return 0;
+                }
                 break;
         }
     }

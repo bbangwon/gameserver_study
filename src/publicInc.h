@@ -72,7 +72,8 @@ enum {
 
    PK_MAP_MOVE_REQ,
 
-   PKU_MAP_KEY
+   PKU_MAP_KEY,
+   PK_MAP_MOVE_AUTH
 };
 
 /*obj type
@@ -91,12 +92,11 @@ typedef enum {
 	RET_TRUE, RET_FALSE, RET_REDUN, RET_NOID, RET_FULL, RET_NOTENO
 }type_tf;
 
-
 extern pthread_mutex_t 		synclock;
 extern pthread_cond_t		synccond;
 extern pthread_mutex_t 		npclock;
 extern pthread_mutex_t 		itemlock;
-extern pthread_mutex_t keyLock;
+extern pthread_mutex_t     keyLock;
 
 #define AFRAME	900000/GAME_FRAME
 #define _ONE_SEC	GAME_FRAME

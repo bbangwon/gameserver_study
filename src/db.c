@@ -10,6 +10,8 @@
 
 static int exp_list[MAXUSERLEVEL+1];
 
+static PGconn *connCHR;
+
 // 아이템 리스트를 데이터베이스에서 로드하는 함수
 extern void db_load_itemList(void *con)
 {
@@ -410,4 +412,90 @@ extern short db_ret_tcpport(int idx){
 }
 extern short db_save_all(void * chrr,void * conns){
     return 0;
+}
+
+extern int db_enque_qry(char * qry){
+    return PGRES_TUPLES_OK;
+}
+
+extern short db_item_buy(void *chr, unsigned short invidx){
+    int state;
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chr;
+    memset(query, 0, 1024);
+    sprintf(query, "UPDATE useritem SET IDX_%d=%d, Q_%d=%d WHERE USERID='%s' and NAME='%s'",
+        invidx, c->inven[invidx], invidx, c->inven_cnt[invidx], c->userid, c->char_name);
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_buy 2ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    return 1;
+}
+
+extern short db_item_sell(void *chrr, char *data){
+    int state;
+    char query[1024];
+    int tot, invenidx, i, j;
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chrr;
+
+    memset(query, 0, 1024);
+    tot = data[5];
+    sprintf(query, "UPDATE useritem SET");
+    for(i=0,j=4; i<tot; i++) {
+        invenidx = data[j];
+        j+=2;
+        if(i==0) {
+            sprintf(query, "%s IDX_%d=%d, Q_%d=%d",
+                query, invenidx, c->inven[invenidx], invenidx, c->inven_cnt[invenidx]
+            );
+        } else {
+            sprintf(query, "%s, IDX_%d=%d, Q_%d=%d",
+                query, invenidx, c->inven[invenidx], invenidx, c->inven_cnt[invenidx]
+            );
+        }
+    }
+    sprintf(query, "%s WHERE USERID='%s' and NAME='%s'", query, c->userid, c->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_sell 1ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    memset(query, 0, 1024);
+    sprintf(query, "UPDATE characters SET coin=%d WHERE USERID='%s' and NAME='%s'",
+        c->coin, c->userid, c->char_name);
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_sell 2ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    return 1;
 }

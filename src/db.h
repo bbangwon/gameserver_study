@@ -17,3 +17,8 @@ int db_ret_udpLen(int idx);
 char * db_ret_tcpip(int idx);
 short db_ret_tcpport(int idx);
 short db_save_all(void * chrr,void * conns);
+
+short db_item_buy(void *chr, unsigned short invidx);
+short db_item_sell(void *chrr, char *data);
+
+int db_enque_qry(char * qry);

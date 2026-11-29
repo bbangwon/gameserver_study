@@ -24,5 +24,9 @@ short db_item_pick(void *chr, unsigned short invidx);
 short db_item_wear(void *chr, unsigned char invidx, unsigned char eqidx);
 short db_item_pos(void *chr, unsigned char sidx, unsigned char didx);
 short db_item_trade(void *schr, void *tchr, char *sChange, char *tChange);
+short db_item_warepos(void *chr, unsigned char invidx, unsigned char wareidx);
+short db_levelup(void *chr);
+short db_save_exp_money(void *chr);
+short db_set_skill(void *chr, unsigned char skidx);
 
 int db_enque_qry(char * qry);

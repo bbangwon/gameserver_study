@@ -690,7 +690,7 @@ extern short db_item_trade(void *schr, void *tchr, char *sChange, char *tChange)
    
     memset(squery, 0, 1024);
     memset(tquery, 0, 1024);
-    sprintf(squery, "UPDATE character SET coin=%d WHERE USERID='%s' and NAME='%s'", s->coin, s->userid, s->char_name);
+    sprintf(squery, "UPDATE characters SET coin=%d WHERE USERID='%s' and NAME='%s'", s->coin, s->userid, s->char_name);
 
 #ifdef _DB_QUERY_ENQUEUE
     state = db_enque_qry(squery);
@@ -704,7 +704,7 @@ extern short db_item_trade(void *schr, void *tchr, char *sChange, char *tChange)
         return 0;
     }
 
-    sprintf(tquery, "UPDATE character SET coin=%d WHERE USERID='%s' and NAME='%s'", tc->coin, tc->userid, tc->char_name);
+    sprintf(tquery, "UPDATE characters SET coin=%d WHERE USERID='%s' and NAME='%s'", tc->coin, tc->userid, tc->char_name);
 
 #ifdef _DB_QUERY_ENQUEUE
     state = db_enque_qry(tquery);
@@ -719,4 +719,128 @@ extern short db_item_trade(void *schr, void *tchr, char *sChange, char *tChange)
     }
     return 1;
 
+}
+
+extern short db_item_warepos(void *chr, unsigned char invidx, unsigned char wareidx){
+    int state;
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chr;
+    memset(query, 0, 1024);
+
+    sprintf(query, "UPDATE useritem SET IDX_%d=%d, Q_%d=%d WHERE USERID='%s' and NAME='%s'", 
+        invidx, c->inven[invidx], invidx, c->inven_cnt[invidx], c->userid, c->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_warepos ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    memset(query, 0, 1024);
+    sprintf(query, "UPDATE warehouse SET IDX_%d=%d, Q_%d=%d WHERE USERID='%s' and NAME='%s'", 
+        wareidx, c->ware[wareidx], wareidx, c->ware_cnt[wareidx], c->userid, c->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_warepos ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    return 1;
+}
+
+extern short db_levelup(void *chr){
+    int state;
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chr;
+    memset(query, 0, 1024);
+
+    sprintf(query, "UPDATE characters SET LV=%d,PT=%d WHERE USERID='%s' and HERO_NAME='%s'", 
+        c->level, c->lvpoint, c->userid, c->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_levelup ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    return 1;
+}
+
+extern short db_save_exp_money(void *chr){
+    int state;
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chr;
+    memset(query, 0, 1024);
+
+    sprintf(query, "UPDATE characters SET EXP=%d, COIN=%d WHERE USERID='%s' and HERO_NAME='%s'", 
+        c->exp, c->coin, c->userid, c->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_save_exp_money ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    return 1;
+}
+
+extern short db_set_skill(void *chr, unsigned char skidx){
+    int state;
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chr;
+    memset(query, 0, 1024);
+
+    sprintf(query, "UPDATE skill SET IDX%d=%d, LV%d=%d WHERE USERID='%s' and HERO_NAME='%s'", 
+        skidx, c->skill[skidx], skidx, c->skill_lv[skidx], c->userid, c->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_set_skill ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    return 1;
 }

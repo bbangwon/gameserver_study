@@ -22,5 +22,7 @@ short db_item_buy(void *chr, unsigned short invidx);
 short db_item_sell(void *chrr, char *data);
 short db_item_pick(void *chr, unsigned short invidx);
 short db_item_wear(void *chr, unsigned char invidx, unsigned char eqidx);
+short db_item_pos(void *chr, unsigned char sidx, unsigned char didx);
+short db_item_trade(void *schr, void *tchr, char *sChange, char *tChange);
 
 int db_enque_qry(char * qry);

@@ -599,3 +599,124 @@ extern short db_item_wear(void *chr, unsigned char invidx, unsigned char eqidx){
     return 1;
     
 }
+
+extern short db_item_pos(void *chr, unsigned char sidx, unsigned char didx){
+    int state;
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chr;
+    memset(query, 0, 1024);
+
+    sprintf(query, "UPDATE useritem set IDX_%d=%d, Q_%d=%d, IDX_%d=%d, Q_%d=%d WHERE USERID='%s' and NAME='%s'",
+        sidx, c->inven[sidx], sidx, c->inven_cnt[sidx], didx, c->inven[didx], didx, c->inven_cnt[didx], c->userid, c->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_pos ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+    return 1;
+}
+
+extern short db_item_trade(void *schr, void *tchr, char *sChange, char *tChange){
+    int state;
+    char squery[1024], tquery[1024];
+    int i, schk=0, tchk=0;
+    type_session *s, *tc;
+    PGresult *result;
+
+    s = (type_session *)schr;
+    tc = (type_session *)tchr;
+
+    memset(squery, 0, 1024);
+    memset(tquery, 0, 1024);
+
+    sprintf(squery, "UPDATE userite SET");
+    sprintf(tquery, "UPDATE userite SET");
+
+    for(i=0;i<4;i++) {
+        if(sChange[i] == 1){
+            if(schk == 0) {
+                sprintf(squery, "%s IDX_%d=%d, Q_%d=%d", squery, i, s->inven[i], i, s->inven_cnt[i]);
+            } else {
+                sprintf(squery, "%s, IDX_%d=%d, Q_%d=%d", squery, i, s->inven[i], i, s->inven_cnt[i]);
+            }
+            schk = 1;
+        }
+        if(tChange[i] == 1){
+            if(tchk == 0) {
+                sprintf(tquery, "%s IDX_%d=%d, Q_%d=%d", tquery, i, tc->inven[i], i, tc->inven_cnt[i]);
+            } else {
+                sprintf(tquery, "%s, IDX_%d=%d, Q_%d=%d", tquery, i, tc->inven[i], i, tc->inven_cnt[i]);
+            }
+            tchk = 1;
+        }
+    }
+
+    sprintf(squery, "%s WHERE USERID='%s' and NAME='%s'", squery, s->userid, s->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(squery);
+#else
+    result = PQexec(connCHR, squery);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_trade ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    sprintf(tquery, "%s WHERE USERID='%s' and NAME='%s'", tquery, tc->userid, tc->char_name);
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(tquery);
+#else
+    result = PQexec(connCHR, tquery);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_trade ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+   
+    memset(squery, 0, 1024);
+    memset(tquery, 0, 1024);
+    sprintf(squery, "UPDATE character SET coin=%d WHERE USERID='%s' and NAME='%s'", s->coin, s->userid, s->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(squery);
+#else
+    result = PQexec(connCHR, squery);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_trade ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    sprintf(tquery, "UPDATE character SET coin=%d WHERE USERID='%s' and NAME='%s'", tc->coin, tc->userid, tc->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(tquery);
+#else
+    result = PQexec(connCHR, tquery);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_trade ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+    return 1;
+
+}

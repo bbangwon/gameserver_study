@@ -31,6 +31,7 @@ enum {T_ACTIVE, T_PASSIVE ,T_GROUP};
 #define S_WIDTH  		32
 #define S_UNITSIZE	16
 
+
 enum {
    PK_USER_AUTH,
    PK_USER_CHAT=10,PK_USER_INFO,
@@ -97,6 +98,9 @@ extern pthread_cond_t		synccond;
 extern pthread_mutex_t 		npclock;
 extern pthread_mutex_t 		itemlock;
 extern pthread_mutex_t     keyLock;
+extern pthread_mutex_t 		dbQuelock;
+extern pthread_cond_t		dbQuecond;
+
 
 #define AFRAME	900000/GAME_FRAME
 #define _ONE_SEC	GAME_FRAME

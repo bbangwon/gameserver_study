@@ -13,7 +13,7 @@ static int exp_list[MAXUSERLEVEL+1];
 static PGconn *connCHR;
 
 static int cirQueLen=0, getPos=0, putPos=0, overPos=-1;
-static t_cir_queue DBcirQue[CIRQUE_SIZE];
+static t_cir_queue DBcircQue[CIRQUE_SIZE];
 
 // 아이템 리스트를 데이터베이스에서 로드하는 함수
 extern void db_load_itemList(void *con)
@@ -416,6 +416,27 @@ extern short db_ret_tcpport(int idx){
 
 
 extern int db_enque_qry(char * qry){
+    PGresult *result;
+    int state;
+
+    pthread_mutex_lock(&dbQuelock);
+
+    if(overPos==DBcircQue[putPos].index) {
+        pthread_cond_signal(&dbQuecond);
+        pthread_mutex_unlock(&dbQuelock);
+        result = PQexec(connCHR, qry);
+        state = PQresultStatus(result);
+        PQclear(result);
+        return state;
+    }
+    memset(DBcircQue[putPos].query, 0, 1024);
+    sprintf(DBcircQue[putPos].query, "%s", qry);
+
+    cirQueLen+=1;
+    putPos=DBcircQue[putPos].next->index;
+
+    pthread_cond_signal(&dbQuecond);
+    pthread_mutex_unlock(&dbQuelock);
     return PGRES_TUPLES_OK;
 }
 
@@ -931,4 +952,60 @@ extern short db_save_all(void * chrr,void * conns){
     printf("db_save_all SUCCESS\n");
 
     return 1;
+}
+
+void* Thread_db(void *arg) {
+    int que_len;
+    int state, i;
+    t_cir_queue *tg;
+    PGconn *conn;
+    PGresult *result;
+    const char *conninfo = "host=localhost port=5432 dbname=mydb user=postgres password=postgres";
+
+    for(i=0;i<CIRQUE_SIZE;i++) {
+        if(CIRQUE_SIZE==i+1) {
+            DBcircQue[i].next=&DBcircQue[0];
+        } else {
+            DBcircQue[i].next=&DBcircQue[i+1];
+        }
+        DBcircQue[i].index=i;
+    }
+
+    conn = PQconnectdb(conninfo);
+    if (PQstatus(conn) != CONNECTION_OK) {
+        fprintf(stderr, "Connection to database failed: %s\n", PQerrorMessage(conn));
+        PQfinish(conn);
+        return 0;
+    }
+
+    for(;;) {
+        pthread_mutex_lock(&dbQuelock);
+        que_len = cirQueLen;
+        while(que_len==0) {
+            pthread_cond_wait(&dbQuecond, &dbQuelock);
+            que_len = cirQueLen;
+        }
+        cirQueLen = 0;
+        overPos=DBcircQue[getPos].index;
+        pthread_mutex_unlock(&dbQuelock);
+
+        i=0;
+        tg=&DBcircQue[getPos];
+        while(i<que_len){
+            i+=1;
+            result = PQexec(conn, tg->query);
+            state = PQresultStatus(result);
+            if(state != PGRES_TUPLES_OK) {
+                printf("db_save_all ERROR : %s\n", PQerrorMessage(conn));
+                PQclear(result);
+            }
+            tg = tg->next;
+            getPos = tg->index;
+            PQclear(result);
+        }
+        
+    }
+
+
+    return NULL;
 }

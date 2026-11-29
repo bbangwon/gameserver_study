@@ -38,3 +38,5 @@ short db_save_exp_money(void *chr);
 short db_set_skill(void *chr, unsigned char skidx);
 
 int db_enque_qry(char * qry);
+
+void* Thread_db(void *arg);

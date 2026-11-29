@@ -499,3 +499,103 @@ extern short db_item_sell(void *chrr, char *data){
 
     return 1;
 }
+
+extern short db_item_pick(void *chr, unsigned short invidx){
+    int state;
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chr;
+    memset(query, 0, 1024);
+    
+    sprintf(query, "UPDATE useritem SET IDX_%d=%d, Q_%d=%d WHERE USERID='%s' and NAME='%s'",
+        invidx, c->inven[invidx], invidx, c->inven_cnt[invidx], c->userid, c->char_name);
+    
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_pick ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+
+    return 1;
+}
+
+extern short db_item_wear(void *chr, unsigned char invidx, unsigned char eqidx){
+    int state;
+    char query[1024];
+    type_session *c;
+    PGresult *result;
+
+    c = (type_session *)chr;
+    memset(query, 0, 1024);
+
+    sprintf(query, "UPDATE useritem SET IDX_%d=%d, Q_%d=%d WHERE USERID='%s' and NAME='%s'",
+        invidx, c->inven[invidx], invidx, c->inven_cnt[invidx], c->userid, c->char_name);
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_wear ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+    
+    memset(query, 0, 1024);
+    switch(eqidx) {
+        case 0:
+            sprintf(query, "UPDATE characters SET I_HEAD=%d WHERE USERID='%s' and NAME='%s'",
+                c->eq[eqidx], c->userid, c->char_name);
+            break;
+        case 1:
+            sprintf(query, "UPDATE characters SET I_L_HAND=%d WHERE USERID='%s' and NAME='%s'",
+                c->eq[eqidx], c->userid, c->char_name);
+            break;
+        case 2:
+            sprintf(query, "UPDATE characters SET I_R_HAND=%d WHERE USERID='%s' and NAME='%s'",
+                c->eq[eqidx], c->userid, c->char_name);
+            break;
+        case 3:
+            sprintf(query, "UPDATE characters SET I_BODY=%d WHERE USERID='%s' and NAME='%s'",
+                c->eq[eqidx], c->userid, c->char_name);
+            break;
+        case 4:
+            sprintf(query, "UPDATE characters SET I_LEG=%d WHERE USERID='%s' and NAME='%s'",
+                c->eq[eqidx], c->userid, c->char_name);
+            break;
+        case 5:
+            sprintf(query, "UPDATE characters SET I_NECKLACE=%d WHERE USERID='%s' and NAME='%s'",
+                c->eq[eqidx], c->userid, c->char_name);
+            break;
+        case 6:
+            sprintf(query, "UPDATE characters SET I_RING=%d WHERE USERID='%s' and NAME='%s'",
+                c->eq[eqidx], c->userid, c->char_name);
+            break;
+        default:
+            return 0;
+    }
+
+#ifdef _DB_QUERY_ENQUEUE
+    state = db_enque_qry(query);
+#else
+    result = PQexec(connCHR, query);
+    state = PQresultStatus(result);
+#endif
+    if(state != PGRES_TUPLES_OK) {
+        printf("db_item_wear ERROR : %s\n", PQerrorMessage(connCHR));
+        PQclear(result);
+        return 0;
+    }
+    return 1;
+    
+}
